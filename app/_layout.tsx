@@ -1,24 +1,62 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { RewardProvider } from '@/context/RewardContext';
+import { UserProvider, useUser } from '@/context/UserContext';
+import { Stack, useRouter, useSegments } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
 import 'react-native-reanimated';
+import LoginScreen from './login';
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+// Prevent the splash screen from auto-hiding
+SplashScreen.preventAutoHideAsync();
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+function RootLayoutContent() {
+    const { isLoggedIn, isLoading } = useUser();
+    const segments = useSegments();
+    const router = useRouter();
+
+    useEffect(() => {
+        if (!isLoading) {
+            SplashScreen.hideAsync();
+        }
+    }, [isLoading]);
+
+    useEffect(() => {
+        if (!isLoading) {
+            const inAuthGroup = segments[0] === 'login';
+
+            if (!isLoggedIn && !inAuthGroup) {
+                // Redirect to login if not logged in
+                router.replace('/login');
+            } else if (isLoggedIn && inAuthGroup) {
+                // Redirect to home if logged in and trying to access login
+                router.replace('/');
+            }
+        }
+    }, [isLoggedIn, isLoading, segments]);
+
+    if (isLoading) return null;
+
+    if (!isLoggedIn) {
+        return <LoginScreen />;
+    }
+
+    return (
+        <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="econ" />
+            <Stack.Screen name="stocks" />
+            <Stack.Screen name="mf_sip" />
+            <Stack.Screen name="rewards" />
+        </Stack>
+    );
+}
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-
-  return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
-  );
+    return (
+        <UserProvider>
+            <RewardProvider>
+                <RootLayoutContent />
+            </RewardProvider>
+        </UserProvider>
+    );
 }
